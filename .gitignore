@@ -40,6 +40,9 @@ venv/
 # Runtime output, with a lightweight result allowlist.
 /artifacts/*
 !/artifacts/dataset_manifest.json
+!/artifacts/repar_milestones_20261203/
+/artifacts/repar_milestones_20261203/*
+!/artifacts/repar_milestones_20261203/summary.json
 !/artifacts/deployment/
 /artifacts/deployment/*
 !/artifacts/deployment/model_manifest.json

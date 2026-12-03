@@ -1,0 +1,124 @@
+{
+  "published_at": "2026-12-03T23:35:00+08:00",
+  "solver_seed": 42,
+  "token_accounting": "Sum of solver prompt and completion tokens across the draft, research control, and final answer. Archived responses contribute their original usage. Excludes grading and embeddings.",
+  "models": {
+    "Qwen3.5-0.8B-Q4_K_M": {
+      "math": {
+        "count": 19,
+        "metric": "score_out_of_150",
+        "v5": {
+          "score": 40.666666666666664,
+          "fully_correct": 6,
+          "online_input_tokens": 930363,
+          "online_output_tokens": 140918,
+          "online_total_tokens": 1071281,
+          "online_calls": 131,
+          "build_llm_tokens": 0
+        },
+        "v5.10": {
+          "score": 46.583333333333336,
+          "fully_correct": 5,
+          "online_input_tokens": 431595,
+          "online_output_tokens": 61192,
+          "online_total_tokens": 492787,
+          "online_calls": 121,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 119705,
+          "final_output_tokens": 36912
+        }
+      },
+      "longbench_v2_multidoc": {
+        "count": 125,
+        "metric": "correct_answers",
+        "v5": {
+          "score": 35,
+          "online_input_tokens": 5547870,
+          "online_output_tokens": 177543,
+          "online_total_tokens": 5725413,
+          "online_calls": 1222,
+          "build_llm_tokens": 0
+        },
+        "v5.10": {
+          "score": 39,
+          "online_input_tokens": 3723332,
+          "online_output_tokens": 99758,
+          "online_total_tokens": 3823090,
+          "online_calls": 976,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 876219,
+          "final_output_tokens": 1005
+        }
+      },
+      "shared_2wiki": {
+        "count": 1000,
+        "metric": "answer_f1_percent",
+        "v5": {
+          "score": 27.0558,
+          "exact_match_percent": 22.8,
+          "online_input_tokens": 26414720,
+          "online_output_tokens": 1622618,
+          "online_total_tokens": 28037338,
+          "online_calls": 9368,
+          "build_llm_tokens": 0
+        },
+        "v5.10": {
+          "score": 29.170925147631873,
+          "exact_match_percent": 23.9,
+          "online_input_tokens": 17217481,
+          "online_output_tokens": 988711,
+          "online_total_tokens": 18206192,
+          "online_calls": 7931,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 2303422,
+          "final_output_tokens": 275912
+        }
+      }
+    },
+    "Qwen3.8-27B-UD-Q4_K_M": {
+      "math": {
+        "count": 19,
+        "metric": "score_out_of_150",
+        "v5": {
+          "score": 138.33333333333334,
+          "fully_correct": 17,
+          "online_input_tokens": 170750,
+          "online_output_tokens": 75132,
+          "online_total_tokens": 245882,
+          "online_calls": 76,
+          "build_llm_tokens": 0
+        },
+        "v5.10": null
+      },
+      "longbench_v2_multidoc": {
+        "count": 125,
+        "metric": "correct_answers",
+        "v5": {
+          "score": 46,
+          "online_input_tokens": 2951524,
+          "online_output_tokens": 175488,
+          "online_total_tokens": 3127012,
+          "online_calls": 784,
+          "build_llm_tokens": 0
+        },
+        "v5.10": null
+      }
+    }
+  },
+  "source_files": {
+    "v5_primary": "artifacts/repar_v5_final_20261127/summary_with_27b.json",
+    "v5_shared": "artifacts/hipporag2_2wiki_shared_seed42/summary.json",
+    "v510_primary": {
+      "path": "artifacts/repar_final_sampling_20261203/v56_choice_contract_runtime/audit_v5.json",
+      "sha256": "f45454b2cf0b5d4f26d87d1f3d8640bb07a33c81c6053e794c9d805a369ab492"
+    },
+    "v510_shared": {
+      "path": "artifacts/repar_three_benchmarks_20261203/explicit_fields/summary.json",
+      "sha256": "14b25c7d19472c7a690e03124e6c69b47fb6031c0e83da796a2d239378a85d8e"
+    },
+    "v510_request_equivalence": {
+      "path": "artifacts/repar_three_benchmarks_20261203/v510_request_equivalence.json",
+      "sha256": "3d00ea07cb17c0a90fd47948d43903455b492972c654f81c2d21ac2a0b091132"
+    }
+  }
+}
