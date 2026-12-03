@@ -75,7 +75,7 @@ def test_index_identity_refuses_changed_context(tmp_path):
         index_identity('HippoRAG2', 'source two', args[2], args[3], args[4], tmp_path)
 
 
-def test_raptor_real_clustering_and_summary_provenance():
+def test_raptor_real_clustering_and_summary_provenance(tmp_path):
     optional_dependencies('torch', 'umap', 'sentence_transformers', 'openai', 'tiktoken')
     from baselines.RaptorRAG import RaptorRetriever
     context = ' '.join(f'Mira observes star {i} with instrument {i*i}.' for i in range(32))
@@ -85,6 +85,11 @@ def test_raptor_real_clustering_and_summary_provenance():
     assert client.calls
     records = source.retrieve('Mira and Lumen', 4)
     assert records
+    index_path = tmp_path / 'tree.pkl'
+    source.save(index_path)
+    restored = RaptorRetriever.load(index_path, context, FixtureEncoder())
+    assert restored.stats == source.stats
+    assert restored.retrieve('Mira and Lumen', 4) == records
     for record in records:
         assert record['source_spans']
         if record['kind'] == 'source':

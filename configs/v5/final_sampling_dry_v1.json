@@ -1,0 +1,6 @@
+{
+  "dry_multiplier": 0.8,
+  "dry_base": 1.75,
+  "dry_allowed_length": 5,
+  "dry_penalty_last_n": 384
+}

@@ -10,11 +10,15 @@ import requests
 from .io import digest, read_json, write_json
 
 
-def sampling_parameters(config, structured=False):
+def sampling_parameters(config, structured=False, *, final=False):
     """Explicit sampler settings; protocol roles are independent of task type."""
     fields = {'temperature', 'top_p', 'top_k', 'min_p', 'presence_penalty', 'frequency_penalty', 'repeat_penalty'}
+    fields |= {'dry_multiplier', 'dry_base', 'dry_allowed_length', 'dry_penalty_last_n'}
+    settings = ['sampling', 'control_sampling' if structured else 'answer_sampling']
+    if final:
+        settings.append('final_sampling')
     result = {}
-    for setting in ('sampling', 'control_sampling' if structured else 'answer_sampling'):
+    for setting in settings:
         supplied = config.get(setting, {})
         if not isinstance(supplied, dict) or set(supplied)-fields:
             raise ValueError(f'Unsupported explicit sampler setting: {setting}')
@@ -33,6 +37,14 @@ def sampling_parameters(config, structured=False):
                 raise ValueError('repeat_penalty must be positive')
             if key in {'presence_penalty', 'frequency_penalty'} and not -2 <= value <= 2:
                 raise ValueError('Penalty sampler outside[-2,2]: '+key)
+            if key == 'dry_multiplier' and value < 0:
+                raise ValueError('dry_multiplier must be nonnegative')
+            if key == 'dry_base' and value <= 1:
+                raise ValueError('dry_base must be greater than one')
+            if key == 'dry_allowed_length' and (not isinstance(value, int) or value < 1):
+                raise ValueError('dry_allowed_length must be a positive integer')
+            if key == 'dry_penalty_last_n' and (not isinstance(value, int) or value < -1):
+                raise ValueError('dry_penalty_last_n must be an integer of at least -1')
             result[key] = value
     return result
 
@@ -68,15 +80,15 @@ class LLMClient:
     def detokenize(self, tokens):
         return self.post("/detokenize", {"tokens": tokens})["content"]
 
-    def complete(self, messages, max_tokens=128, json_mode=False, tag="", schema=None):
+    def complete(self, messages, max_tokens=128, json_mode=False, tag="", schema=None, *, final=False):
         body = {
             "model": self.config["model"], "messages": messages,
             "temperature": self.config["temperature"], "seed": self.config["seed"],
             "max_tokens": max_tokens, "stream": False,
             "chat_template_kwargs": {"enable_thinking": self.config["enable_thinking"]},
         }
-        body.update(sampling_parameters(self.config, structured=json_mode))
-        if json_mode:
+        body.update(sampling_parameters(self.config, structured=json_mode, final=final))
+        if json_mode or schema is not None:
             if schema is not None or self.config.get("controller_schema"):
                 body["response_format"] = {"type": "json_schema", "json_schema": {
                     "name": "repar_control", "strict": True,

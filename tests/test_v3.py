@@ -184,7 +184,7 @@ def test_final_adapter_uses_v2_messages_and_one_raw_generation(tmp_path, monkeyp
     messages, budget, kwargs = client.calls[0]
     if dataset == "math":
         assert messages == solver_messages("original task", evidence or "未取得相关教材内容。")
-        assert budget == 4096 and kwargs == {"tag": "math_repar_answer"}
+        assert budget == 4096 and kwargs == {"tag": "math_repar_answer", "final": True}
     else:
         assert messages == [{"role": "user", "content": official_prompt(item, evidence or "No source evidence was obtained.", rag=True)}]
         assert budget == 128 and client.config["answer_grammar"] == "same-v2-grammar"

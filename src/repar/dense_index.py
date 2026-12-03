@@ -21,7 +21,21 @@ from .io import digest
 R60 = "react-v4-r60"
 R61 = "react-v4-r61"
 V5 = "react-v5"
-FOCUSED_DENSE_VERSIONS = {R61, V5}
+V51 = "react-v5.1"
+V52 = "react-v5.2"
+V53 = "react-v5.3"
+V54 = "react-v5.4"
+V55 = "react-v5.5"
+V56 = "react-v5.6"
+V57 = "react-v5.7"
+V58 = "react-v5.8"
+V59 = "react-v5.9"
+V510 = "react-v5.10"
+GENERAL_SOLVER_VERSIONS = {V56, V57, V58, V59, V510}
+DRAFT_TURN_VERSIONS = {V55, V56, V57, V59, V510}
+ORDERED_V5_VERSIONS = {V51, V52, V53, V54} | DRAFT_TURN_VERSIONS | GENERAL_SOLVER_VERSIONS
+V5_VERSIONS = {V5} | ORDERED_V5_VERSIONS
+FOCUSED_DENSE_VERSIONS = {R61} | V5_VERSIONS
 DENSE_VERSIONS = {R60} | FOCUSED_DENSE_VERSIONS
 INDEX_VERSION = "embeddinggemma-tree-entity-v1"
 
@@ -52,10 +66,23 @@ def query_vector(path, device, manifest_sha256, text):
         text, normalize_embeddings=True, show_progress_bar=False)
 
 
-def split_token_spans(text, tokenizer, max_tokens):
+def split_token_spans(text, tokenizer, max_tokens, *, source_spans=None):
     """Cut the untouched text using fast tokenizer offsets and nearby sentence boundaries."""
     if type(max_tokens) is not int or max_tokens < 1:
         raise ValueError("chunk_max_tokens must be a positive integer")
+    if source_spans is not None:
+        spans, counts = [], []
+        previous_end = 0
+        for start, end in source_spans:
+            if start != previous_end or not start < end <= len(text):
+                raise ValueError("Source spans must be a contiguous partition of the original text")
+            local_spans, local_counts = split_token_spans(text[start:end], tokenizer, max_tokens)
+            spans.extend((start + lo, start + hi) for lo, hi in local_spans)
+            counts.extend(local_counts)
+            previous_end = end
+        if not spans or previous_end != len(text):
+            raise ValueError("Source spans must cover the original text")
+        return spans, counts
     offsets = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True,
                         truncation=False, verbose=False)["offset_mapping"]
     starts = [start for start, end in offsets if start < end]
@@ -92,9 +119,11 @@ def split_token_spans(text, tokenizer, max_tokens):
 
 class DenseKnowledgeIndex(KnowledgeIndex):
     @classmethod
-    def cache_path(cls, context, config, directory):
+    def cache_path(cls, context, config, directory, *, source_spans=None):
         identity = {key: config[key] for key in ("chunk_max_tokens", "tree_fanout", "index_version", "graph_model")}
         identity["embedding"] = {key: config["embedding"].get(key) for key in ("manifest_sha256", "build_device", "batch_size")}
+        if source_spans is not None:
+            identity["source_spans"] = source_spans
         for name in ("spacy", "en-core-web-sm", "zh-core-web-sm"):
             try:
                 identity[name] = version(name)
@@ -103,8 +132,8 @@ class DenseKnowledgeIndex(KnowledgeIndex):
         return Path(directory)/(digest(context + json.dumps(identity, sort_keys=True)) + ".pkl")
 
     @classmethod
-    def cached(cls, context, config, directory="artifacts/indexes_r60", *, build=True):
-        path = cls.cache_path(context, config, directory)
+    def cached(cls, context, config, directory="artifacts/indexes_r60", *, build=True, source_spans=None):
+        path = cls.cache_path(context, config, directory, source_spans=source_spans)
         if path.is_file():
             with path.open("rb") as stream:
                 index = pickle.load(stream)
@@ -114,7 +143,7 @@ class DenseKnowledgeIndex(KnowledgeIndex):
             return index
         if not build:
             raise FileNotFoundError(path)
-        index = cls(context, config)
+        index = cls(context, config) if source_spans is None else cls(context, config, source_spans=source_spans)
         index.save(path)
         return index
 
@@ -133,12 +162,12 @@ class DenseKnowledgeIndex(KnowledgeIndex):
         device = cfg.get("build_device", "cpu") if build else cfg.get("query_device", "cpu")
         return str(Path(cfg["path"]).resolve()), device, cfg["manifest_sha256"]
 
-    def __init__(self, context, config, *, build_graph=True):
+    def __init__(self, context, config, *, build_graph=True, source_spans=None):
         started = perf_counter()
         self.context, self.context_hash, self.config = context, digest(context), config
         encoder = load_encoder(*self.encoder_settings(build=True))
         limit = config["chunk_max_tokens"]
-        self.spans, self.chunk_tokens = split_token_spans(context, encoder.tokenizer, limit)
+        self.spans, self.chunk_tokens = split_token_spans(context, encoder.tokenizer, limit, source_spans=source_spans)
         self.texts = [context[a:b] for a, b in self.spans]
         prompt = encoder.prompts["document"]
         for start in range(0, len(self.texts), 256):

@@ -1,4 +1,4 @@
-"""Answer a free-form task against a UTF-8 knowledge source using RePAR v5."""
+"""Answer a free-form task against a UTF-8 knowledge source using the RePAR v5 series."""
 import argparse
 from pathlib import Path
 

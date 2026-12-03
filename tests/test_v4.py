@@ -9,6 +9,8 @@ import pytest
 
 from repar.v4.knowledge import KnowledgeAPI, request_identity
 from repar.v4.memory import EvidenceMemory, source_boundaries
+from repar.v4.prior import ANSWERABILITY_DRAFT_PROMPT, DRAFT_PROMPT, DRAFT_SCHEMA, REASONED_ANSWER_SCHEMA
+from repar.v4.prior import WORKING_DRAFT_SCHEMA, revise_messages
 from repar.v4.workflow import action_candidates, bind_query, ranked_entities, research
 from repar.v4.feedback import reflection_context
 from repar.v5 import answer as answer_v5
@@ -72,12 +74,14 @@ def select(name, **parameters):
     return lambda actions: next(a for a in actions if a["name"] == name and all(a["parameters"].get(k) == v for k, v in parameters.items()))
 
 
-@pytest.mark.parametrize(("draft", "lookup"), [
-    ("The Aster Museum acquired the collection in 2009.", True),
-    ("", True),
-    ("2018, as stated in the question.", False),
+@pytest.mark.parametrize(("draft", "lookup", "prompt_version"), [
+    ("The Aster Museum acquired the collection in 2009.", True, None),
+    ("", True, None),
+    ("2018, as stated in the question.", False, None),
+    ("Insufficient information. The acquisition year is not given.", True, "answerability-v1"),
+    ("The question gives the acquisition year. The answer is 2018.", False, "answerability-v1"),
 ])
-def test_v5_revises_a_draft_using_the_same_source_workflow(tmp_path, draft, lookup):
+def test_v5_revises_a_draft_using_the_same_source_workflow(tmp_path, draft, lookup, prompt_version):
     index = Index()
     events = tmp_path/"events.jsonl"
     task = ("When did Aster Museum acquire the Willow collection?" if lookup else
@@ -91,6 +95,8 @@ def test_v5_revises_a_draft_using_the_same_source_workflow(tmp_path, draft, look
             if tag == "v5_direct_answer":
                 assert not index.calls and maximum == 96
                 assert messages[-1]["content"] == task
+                expected_prompt = ANSWERABILITY_DRAFT_PROMPT if prompt_version else DRAFT_PROMPT
+                assert messages[0] == {"role": "system", "content": expected_prompt}
                 return draft
             if tag == "v5_answer":
                 user = messages[-1]["content"]
@@ -104,14 +110,229 @@ def test_v5_revises_a_draft_using_the_same_source_workflow(tmp_path, draft, look
             return super().complete(messages, maximum, **kwargs)
 
     operation = select("tree_search") if lookup else select("answer")
-    result = answer_v5(task, index, PriorClient([operation], stop_after=1),
-                       {"agent_version": "react-v5", "direct_answer_max_tokens": 96, "answer_max_tokens": 64},
-                       event_path=events)
+    config = {"agent_version": "react-v5", "direct_answer_max_tokens": 96, "answer_max_tokens": 64}
+    if prompt_version:
+        config["draft_prompt_version"] = prompt_version
+    result = answer_v5(task, index, PriorClient([operation], stop_after=1), config, event_path=events)
     assert result["state"]["direct_answer"] == draft
     assert result["evidence_ids"] == (["C0"] if lookup else [])
     assert result["termination"] == "model_sufficient"
     expected = ["direct_answer", "plan", "action"] + (["observation", "reflection"] if lookup else []) + ["finalizing"]
     assert [json.loads(line)["stage"] for line in events.read_text(encoding="utf-8").splitlines()] == expected
+
+
+@pytest.mark.parametrize("valid_draft", [True, False])
+def test_v51_requires_reasoning_before_conclusions(tmp_path, valid_draft):
+    index = Index()
+    events = tmp_path / "events.jsonl"
+    task = "When did Aster Museum acquire the Willow collection?"
+    sections = {"reasoning": "The acquisition record is missing.", "answer": "Insufficient information."}
+    expected_draft = "The acquisition record is missing.\n\nInsufficient information." if valid_draft else ""
+
+    class OrderedClient(Client):
+        calls = []
+
+        def complete(self, messages, maximum, *, tag, schema, **kwargs):
+            if tag == "v5_direct_answer":
+                assert schema == DRAFT_SCHEMA and tuple(schema["properties"]) == ("reasoning", "answer")
+                assert messages[-1]["content"] == task and not index.calls
+                return json.dumps(sections if valid_draft else dict(reversed(list(sections.items()))))
+            if tag == "v5_answer":
+                assert schema == REASONED_ANSWER_SCHEMA and tuple(schema["properties"]) == ("reasoning", "answer")
+                assert index.calls
+                return '{"reasoning":"C0 records the acquisition date.","answer":"2018 [C0]"}'
+            if tag == "v4_reflection_1_repair":
+                return json.dumps({"assessment": "Visible text gives the date", "gap": "none",
+                    "lesson": "Use C0", "next": "answer", "supported_sources": ["C0"]})
+            payload = json.loads(messages[-1]["content"])
+            assert payload["provisional_answer"] == expected_draft
+            if tag == "v4_reflection_1":
+                assert index.calls
+                assert tuple(schema["properties"]) == ("assessment", "gap", "lesson", "next", "supported_sources")
+                # The stub emits the right fields with the decision first. The ordered protocol must repair it.
+                return json.dumps({"next": "answer", "assessment": "C0 records the date", "gap": "none",
+                    "lesson": "Use C0", "supported_sources": ["C0"]})
+            if tag == "v4_plan_1":
+                assert tuple(schema["properties"]) == ("objective", "query")
+            return super().complete(messages, maximum, tag=tag, schema=schema, **kwargs)
+
+    config = {"agent_version": "react-v5.1", "direct_answer_max_tokens": 256, "answer_max_tokens": 128}
+    result = answer_v5(task, index, OrderedClient([select("tree_search")]), config, event_path=events)
+    assert result["agent_version"] == "react-v5.1"
+    assert result["state"]["direct_answer"] == expected_draft
+    assert result["response"] == "C0 records the acquisition date.\n\n2018 [C0]"
+    entries = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()]
+    assert ("error" in entries[0]) == (not valid_draft)
+    assert [entry["stage"] for entry in entries] == [
+        "direct_answer", "plan", "action", "observation", "reflection", "finalizing",
+    ]
+
+
+@pytest.mark.parametrize("valid_draft", [True, False])
+def test_v53_passes_missing_information_to_control_and_full_reasoning_to_answer(tmp_path, valid_draft):
+    index = Index()
+    task = "When did Aster Museum acquire the Willow collection?"
+    draft = {"reasoning": "The question asks for a date. " * 75,
+             "missing_information": ["acquisition date"], "answer": ""}
+    expected_control = {"missing_information": ["acquisition date"], "answer": ""} if valid_draft else ""
+
+    class WorkingDraftClient(Client):
+        calls = []
+
+        def complete(self, messages, maximum, *, tag, schema, **kwargs):
+            if tag == "v5_direct_answer":
+                assert schema == WORKING_DRAFT_SCHEMA
+                return json.dumps(draft if valid_draft else dict(reversed(list(draft.items()))))
+            if tag == "v5_answer":
+                packet = json.loads(messages[-1]["content"].split("\n\n", 1)[0])
+                assert packet["provisional_answer"] == (draft if valid_draft else "")
+                assert index.calls
+                return '{"reasoning":"C0 records the date.","answer":"2018 [C0]"}'
+            payload = json.loads(messages[-1]["content"])
+            assert payload["provisional_answer"] == expected_control
+            if tag == "v4_reflection_1":
+                assert index.calls and payload["observation"]["source_views"][0]["id"] == "C0"
+                return json.dumps({"assessment": "C0 records the date", "gap": "none",
+                    "lesson": "Use C0", "next": "answer", "supported_sources": ["C0"]})
+            return super().complete(messages, maximum, tag=tag, schema=schema, **kwargs)
+
+    config = {"agent_version": "react-v5.3", "direct_answer_max_tokens": 8192, "answer_max_tokens": 128}
+    result = answer_v5(task, index, WorkingDraftClient([select("tree_search")]), config,
+                       event_path=tmp_path / "events.jsonl")
+    assert result["state"].get("working_draft") == (draft if valid_draft else None)
+    assert result["response"] == "C0 records the date.\n\n2018 [C0]"
+
+
+@pytest.mark.parametrize("lookup", [False, True])
+def test_v54_plan_can_answer_or_bind_a_lookup(lookup):
+    index = Index()
+
+    class OptionalQueryClient(Client):
+        calls = []
+
+        def complete(self, messages, maximum, *, tag, schema, **kwargs):
+            if tag == "v5_direct_answer":
+                return '{"reasoning":"The source date is needed.","answer":"Unknown."}'
+            if tag == "v4_plan_1":
+                assert tuple(schema["properties"]) == ("objective", "query")
+                assert "minLength" not in schema["properties"]["query"]
+                query = "Willow acquisition" if lookup else ""
+                return json.dumps({"objective": "Assess the information needed", "query": query})
+            if tag == "v5_answer":
+                return '{"reasoning":"The year is available.","answer":"2018"}'
+            assert lookup
+            if tag == "v4_reflection_1":
+                assert index.calls
+                return '{"assessment":"C0 states the year.","gap":"None","lesson":"Use C0.",' \
+                       '"next":"answer","supported_sources":["C0"]}'
+            return super().complete(messages, maximum, tag=tag, schema=schema, **kwargs)
+
+    config = {"agent_version": "react-v5.4", "direct_answer_max_tokens": 256, "answer_max_tokens": 128}
+    task = ("When did the museum acquire the collection?" if lookup else
+            "The acquisition happened in 2018. Restate the year.")
+    result = answer_v5(task, index, OptionalQueryClient([select("tree_search")], stop_after=1), config)
+    assert result["termination"] == "model_sufficient"
+    assert bool(index.calls) == lookup
+    assert result["trace"][0].get("decision_from_plan", False) is not lookup
+    assert result["trace"][0]["decision"]["tool"] == ("tree_search" if lookup else "answer")
+
+
+def test_v55_preserves_the_original_task_and_keeps_draft_in_assistant_turn():
+    messages = [{"role": "system", "content": "Answer the task."},
+                {"role": "user", "content": "Source C0 records 2018. When was it acquired?"}]
+    original = deepcopy(messages)
+    task = "When was it acquired?"
+    draft = "The year is unspecified.\n\nUnknown."
+    result = revise_messages(messages, draft, version="react-v5.5", draft_task=task)
+    assert result[1:] == [{"role": "user", "content": task}, {"role": "assistant", "content": draft}, original[-1]]
+    assert revise_messages(messages, "", version="react-v5.5", draft_task=task)[1:] == original[1:]
+    assert messages == original
+
+
+@pytest.mark.parametrize("version", ["react-v5.6", "react-v5.7", "react-v5.8", "react-v5.9", "react-v5.10"])
+def test_general_solver_uses_one_prompt_for_generic_and_benchmark_tasks(version):
+    from repar.benchmarks.hipporag2_shared import final_messages
+    from repar.benchmarks.math_exam import choice_prediction
+    from repar.benchmarks.v4_suite import V4Suite
+    from repar.evaluation import qa_text
+    from repar.v5 import ANSWER_FIELDS_FORMAT, answer_messages
+
+    suite = V4Suite.__new__(V4Suite)
+    suite.solver = {"agent_version": version}
+    suite.config = {}
+    question = "Which branch acquired the willow collection?"
+    result = SimpleNamespace(evidence="[C0] The east branch acquired it.",
+                             state={"direct_answer": "The acquiring branch is unspecified.\n\nUnknown."})
+    alternatives = ("West", "East", "South", "North")
+    math_item = {"question_stem": question, "question_type": "single_choice",
+                 "choices": [{"tag": c, "text": text} for c, text in zip("ABCD", alternatives, strict=True)],
+                 "subquestions": [], "tables": [], "figures": []}
+    longbench = {"question": question, **dict(zip(("choice_A", "choice_B", "choice_C", "choice_D"), alternatives, strict=True))}
+    generic = answer_messages(question, result.evidence, result.state["direct_answer"], version=version, answer_fields=True)
+    math = suite.answer_messages(json.dumps(math_item), result, None)
+    long = suite.answer_messages(qa_text(longbench), result, longbench)
+    shared = final_messages("repar", version, question, result.evidence, None, result.state)
+    baseline = final_messages("bm25", version, question, result.evidence, None, {})
+
+    assert shared == generic
+    assert all(messages[0] == generic[0] for messages in (math, long, shared, baseline))
+    assert [m["role"] for m in baseline] == ["system", "user"]
+    if version == "react-v5.10":
+        assert shared[-1]["content"].endswith(ANSWER_FIELDS_FORMAT)
+        assert baseline[-1]["content"].endswith(ANSWER_FIELDS_FORMAT)
+        assert ANSWER_FIELDS_FORMAT not in math[-1]["content"]
+        assert ANSWER_FIELDS_FORMAT not in long[-1]["content"]
+    if version == "react-v5.8":
+        for messages in (math, long, shared):
+            assert [m["role"] for m in messages] == ["system", "user"]
+            fields = json.loads(messages[-1]["content"])
+            assert fields["unverified_draft"] == result.state["direct_answer"]
+            assert fields["source_evidence"] == result.evidence
+            assert question in fields["task"]
+            assert ("response_format" in fields) == (messages is math)
+        assert "unverified_draft" not in json.loads(baseline[-1]["content"])
+        assert json.loads(answer_messages(question, "", "", version=version)[-1]["content"]) == {"task": question}
+    else:
+        assert all([m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+                   for messages in (math, long, shared))
+        assert "Response format:" in math[-1]["content"]
+        assert "Response format:" not in long[-1]["content"]
+        assert math[1]["content"] in math[-1]["content"]
+    assert choice_prediction("C0 supplies the branch.\n最终答案：B", "single_choice") == "B"
+
+
+def test_final_evidence_order_preserves_all_ranges_and_positions_task_matches_last():
+    from repar.v5 import place_relevant_evidence_last
+
+    records = [
+        {"id": "C0", "start": 0, "end": 12, "text": "Amber crate."},
+        {"id": "C1", "start": 40, "end": 54, "text": "Cedar dispatch"},
+        {"id": "C0", "start": 16, "end": 26, "text": "Fragile.  ", "partial_sentence": True},
+    ]
+    assert place_relevant_evidence_last("Who signed for the amber crate?", records) == (
+        "[C1 chars=40:54]\nCedar dispatch\n\n"
+        "[C0 chars=0:12]\nAmber crate.\n\n[C0 chars=16:26 partial_sentence=true]\nFragile.  "
+    )
+
+
+def test_math_choice_contract_only_changes_the_public_output_instruction():
+    from repar.benchmarks.v4_suite import V4Suite
+
+    suite = V4Suite.__new__(V4Suite)
+    suite.solver = {"agent_version": "react-v5.6"}
+    result = SimpleNamespace(evidence="", state={"direct_answer": ""})
+    question = {"question_stem": "Which mailboxes were filled?", "question_type": "multiple_choice",
+                "choices": [{"tag": "A", "text": "East"}, {"tag": "B", "text": "West"}],
+                "subquestions": [], "tables": [], "figures": []}
+    suite.config = {}
+    baseline = suite.answer_messages(json.dumps(question), result, None)
+    suite.config = {"preserve_choice_contract": True}
+    current = suite.answer_messages(json.dumps(question), result, None)
+    assert current[:-1] == baseline[:-1]
+    assert current[-1]["content"].rsplit("\n\nResponse format:\n", 1)[0] == baseline[-1]["content"].rsplit("\n\nResponse format:\n", 1)[0]
+    assert "本题为多选，列出全部所选选项。" in current[-1]["content"]
+    question["question_type"] = "single_choice"
+    assert "本题为单选，选择一个选项。" in suite.answer_messages(json.dumps(question), result, None)[-1]["content"]
 
 
 def test_r27_hope_binds_the_action_query_and_blocks_its_repeat():
@@ -758,6 +979,30 @@ def test_visible_span_ledger_counts_partial_reads_on_same_source():
     assert memory.mark_visible([b], "continue") > 0
     assert memory.unread("C0") == b["end"]
     assert all(index.context[r["start"]:r["end"]] == r["text"] for r in (a, b))
+
+
+def test_graph_observation_links_only_complete_returned_originals():
+    index = Index()
+    record = index.record(0)
+    text = record['text'].strip()
+    proposition = {'id': 'P0', 'passage_id': 'C0', 'start': 0, 'end': len(text), 'text': text,
+                   'relation_ids': ['R0']}
+    observation = {'operator': 'graph_neighbors', 'results': [record], 'relations': [
+        {'id': 'R0', 'passage_ids': ['C0', 'C1'], 'proposition_ids': ['P0', 'P1'], 'negated': True},
+        {'id': 'R1', 'passage_ids': ['C1'], 'proposition_ids': ['P1']},
+    ], 'propositions': [proposition, {**proposition, 'id': 'P1', 'passage_id': 'C1', 'relation_ids': ['R1']}]}
+    original = deepcopy(observation)
+    memory = EvidenceMemory(index.context, TokenClient())
+    memory.observe(observation)
+    result = reflection_context(memory, observation, 'collection', 400, 'graph', bind_graph_sources=True)
+    shown = result['observation']
+    assert shown['relations'] == [{'id': 'R0', 'passage_ids': ['C0'], 'proposition_ids': ['P0'], 'negated': True}]
+    assert shown['propositions'] == [{'id': 'P0', 'passage_id': 'C0', 'start': 0, 'end': len(text)}]
+    assert any(view['id'] == 'C0' and view['start'] == 0 and view['end'] >= len(text) for view in shown['source_views'])
+    assert result['source_view_tokens'] <= result['source_view_budget']
+    assert observation == original
+    for limited, budget in ((observation, 25), ({**observation, 'results': []}, 400)):
+        assert not memory.observation_view(limited, 'collection', budget, 'limited', bind_graph_sources=True)['relations']
 
 
 def test_cursor_bounds_and_exact_source_text():

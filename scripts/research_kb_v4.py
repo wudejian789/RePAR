@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 from repar.index_v2 import KnowledgeIndex
-from repar.dense_index import DenseKnowledgeIndex, DENSE_VERSIONS, V5
+from repar.dense_index import DenseKnowledgeIndex, DENSE_VERSIONS, V5_VERSIONS
 from repar.io import read_json, write_json
 from repar.model_support import BoundedLLMClient
 from repar.v4 import research
@@ -20,8 +20,8 @@ def main():
     parser.add_argument("--output", default="artifacts/research_v4.json")
     args = parser.parse_args()
     config = read_json(args.config)
-    if config.get('agent_version') == V5:
-        parser.error('Use scripts/research_kb_v5.py with a react-v5 configuration')
+    if config.get('agent_version') in V5_VERSIONS:
+        parser.error('Use scripts/research_kb_v5.py with a RePAR v5 configuration')
     if config.get('agent_version') not in CURRENT_VERSIONS:
         raise ValueError('Expected a current v4 configuration; use a frozen snapshot for historical v4')
     client = BoundedLLMClient(config, Path('artifacts/cache')/f"research_{config['agent_version'].removeprefix('react-').replace('-', '_')}", call_seconds=1800)

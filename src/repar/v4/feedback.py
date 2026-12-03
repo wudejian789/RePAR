@@ -5,7 +5,7 @@ from .memory import EvidenceMemory
 
 
 def reflection_context(memory, observation, query, budget, stage, *, retain_prior_ranges=False,
-                       include_quotations=False):
+                       include_quotations=False, bind_graph_sources=False):
     """Supply current and retained raw evidence within one shared text budget.
 
     A source ID is citable only when its text is in this particular payload.
@@ -19,7 +19,8 @@ def reflection_context(memory, observation, query, budget, stage, *, retain_prio
     # The observation keeps the majority of the existing evidence budget.
     # Entity-only and empty observations can devote it entirely to prior text.
     current_budget = budget-budget//3 if prior and current_ids else budget
-    visible = memory.observation_view(observation, query, current_budget, stage)
+    visible = memory.observation_view(observation, query, current_budget, stage,
+                                      bind_graph_sources=bind_graph_sources)
     current_text = "\n\n".join(EvidenceMemory.block(r) for r in visible["source_views"])
     remaining = max(0, budget-memory.count(current_text)-2)
     retained = []

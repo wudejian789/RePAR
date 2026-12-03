@@ -2,15 +2,19 @@
 import json
 from functools import lru_cache
 
-from repar.benchmarks.math_exam import formatted_solver_messages, render_problem
+from repar.benchmarks.math_exam import choice_response_format, formatted_solver_messages, render_problem
 from repar.benchmarks.v3_suite import Suite
-from repar.dense_index import DenseKnowledgeIndex, DENSE_VERSIONS, FOCUSED_DENSE_VERSIONS, V5
+from repar.dense_index import (
+    DenseKnowledgeIndex, DENSE_VERSIONS, FOCUSED_DENSE_VERSIONS, GENERAL_SOLVER_VERSIONS,
+    ORDERED_V5_VERSIONS, V5_VERSIONS, V55,
+)
 from repar.evaluation import official_prompt, qa_text
 from repar.io import digest, read_jsonl
 from repar.v4 import research
 from repar.v4.prior import revise_messages
 from repar.v4.working_notes import working_note
 from repar.v4.workflow import EXCLUSIVE_REFLECTION_VERSIONS, FOCUSED_ACTION_VERSIONS, TASK_TEXT_PLAN_VERSIONS
+from repar.v5 import answer_messages as general_answer_messages
 
 
 ORIGINAL_INSTRUCTIONS_VERSIONS = {
@@ -45,8 +49,26 @@ class V4Suite(Suite):
 
     def answer_messages(self, task, result, longbench_item):
         version = self.solver["agent_version"]
-        if version == V5:
-            return revise_messages(super().answer_messages(task, result, longbench_item), result.state["direct_answer"])
+        if version in GENERAL_SOLVER_VERSIONS:
+            output_format = ""
+            if longbench_item is None:
+                question = json.loads(task)
+                task = render_problem(question, readable_figures=True)
+                if question["question_type"] in {"single_choice", "multiple_choice"}:
+                    output_format = (choice_response_format(question["question_type"])
+                                     if self.config.get("preserve_choice_contract")
+                                     else "末行格式为“最终答案：<所选字母>”。")
+            return general_answer_messages(task, result.evidence, result.state["direct_answer"],
+                                           version=version, output_format=output_format,
+                                           evidence_records=getattr(result, "evidence_records", None))
+        if version in V5_VERSIONS:
+            draft = result.state.get("working_draft", result.state["direct_answer"])
+            math = longbench_item is None
+            if version == V55 and math:
+                task = render_problem(json.loads(task), readable_figures=True)
+            instruction = "先写与试题直接相关的关键推导或证明，再按题目格式写最终答案。" if math and version in ORDERED_V5_VERSIONS else ""
+            return revise_messages(super().answer_messages(task, result, longbench_item), draft, version=version,
+                                   draft_task=task, final_instruction=instruction)
         if version not in {"react-v4-r34", "react-v4-r35", "react-v4-r36"} | EXCLUSIVE_REFLECTION_VERSIONS:
             return super().answer_messages(task, result, longbench_item)
         note = working_note(result)
@@ -80,7 +102,7 @@ class V4Suite(Suite):
                 query_anchor = "\n".join([question["question_stem"], *(item["question"] for item in question["subquestions"])])
             else:
                 query_anchor = longbench_item["question"]
-                query_task = (qa_text(longbench_item) if version == V5 else
+                query_task = (qa_text(longbench_item) if version in V5_VERSIONS else
                               "\n".join([query_anchor, *(longbench_item["choice_" + key] for key in "ABCD")]))
         elif dataset == 'math' and version in TASK_TEXT_PLAN_VERSIONS | FOCUSED_ACTION_VERSIONS:
             question = json.loads(task)

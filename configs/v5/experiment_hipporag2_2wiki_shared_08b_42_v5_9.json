@@ -1,0 +1,17 @@
+{
+  "experiment_id": "hipporag2-2wiki-shared-qwen35-08b-v5.9-focused-evidence-seed42",
+  "output": "artifacts/repar_v59_20261203/shared",
+  "solver_config": "configs/repar_v5_9.json",
+  "deployment_state": "artifacts/deployment/longbench_v1_seed42/server_process.json",
+  "data_revision": "5ec05b38deecc3318bb432c69865959c56058990",
+  "upstream_code": "third_party/baselines/HippoRAG2/d5c8329422e0a0b834a15874545cb6a74b4f9b26",
+  "corpus": "2wikimultihopqa_corpus.json",
+  "corpus_sha256": "9d6e352952aafb18dab22bf8195039461321a44a949df902ae83bce134ad238a",
+  "questions": "2wikimultihopqa.json",
+  "questions_sha256": "895cba294064df0c3302c76847b1fc08d99b5619f7663dfaa3b65cd780f1cac4",
+  "passage_count": 6119,
+  "question_count": 1000,
+  "evidence_tokens": 7000,
+  "final_temperature": 0,
+  "final_max_tokens": 2048
+}

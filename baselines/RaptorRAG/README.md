@@ -14,6 +14,8 @@
 python -m baselines.RaptorRAG --context knowledge.txt --task "research task" --config configs/repar_v2.json --encoder models/all-MiniLM-L6-v2 --working-dir artifacts/raptor_demo/index --retrieve-only
 ```
 
-安装与资源准备见 [baseline 总说明](../README.md)。不需训练或外部服务，但离线摘要和 embedding 计入成本；不能称作与仅词法建库的 RePAR 同资源。实现使用 hash-verified 作者快照，未修改第三方算法。索引当前在内存中构建，每次创建都会重建；HTTP缓存仍按真实请求身份复用。
+安装与资源准备见 [baseline 总说明](../README.md)。离线摘要和 embedding 分别计入成本。实现使用校验过的作者快照。普通入口在内存构建索引。调用方可以用 `save` 和 `load` 保存、恢复可信的本地树，并自行校验语料、编码器和树文件的清单。HTTP 缓存按真实请求身份复用。
+
+2Wiki 共享库评测命令、相同作答设置和 RAPTOR 用量见[评测报告](../../docs/2026-11-30_1813_2Wiki共享知识库评测.md)。
 
 验证包含独立构造的32片段实际 UMAP/GMM/摘要树及原文出处校验。真实 LongBench 限时结果、输入长度和中止条件见 [筛选报告](../../docs/BASELINE_SCREENING.md)，不是全量准确率结论。

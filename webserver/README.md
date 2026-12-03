@@ -21,7 +21,7 @@ python -m webserver.server --port 8080
 在全新源码克隆中，可以先 `python -m pip install -e .` 后启动空工作台。实际上传建库时才加载 EmbeddingGemma 和 spaCy，提交问答时才连接配置的模型。模型与运行参数见 [项目配置说明](../README.md#配置文件与运行参数)。可显式选择配置和保存位置：
 
 ```powershell
-python -m webserver.server --port 8080 --studio-config configs/repar_v5.json --studio-root artifacts/my_workspace
+python -m webserver.server --port 8080 --studio-config configs/repar_v5_1.json --studio-root artifacts/my_workspace
 ```
 
 工作台记录会持久化，重启后自动读取。CLI 的 `artifacts/indexes_v5/` 是研究命令的缓存，不是 Web 知识库注册表；在网页使用的新资料请通过知识库管理上传。兼容的本地冻结示例库也会自动发现，缺失或不完整时跳过，不阻止服务启动。
@@ -52,7 +52,7 @@ python -m webserver.server --port 8080 --studio-config configs/repar_v5.json --s
 
 聊天消息用本地 KaTeX 0.16.47 输出 MathML，支持 `$…$`、`$$…$$`、`\(…\)` 和 `\[…\]`。长回复默认显示预览，可展开或收起。调用记录保留 LaTeX 与其他原始文本。[KaTeX 许可证](static/vendor/katex/LICENSE)
 
-工作台使用 [v5 配置](../configs/repar_v5.json)。建库需要 EmbeddingGemma、PyTorch 和中英文 spaCy 模型，问答需要配置的模型服务。依赖安装见 [项目 README](../README.md#环境安装)。用 `--studio-config` 指定其他 v5 配置，`--studio-root` 指定持久化目录。默认数据位于 `artifacts/studio_v5/`，包含原文、索引、问答和调用记录。服务默认监听回环地址，适合本地单用户使用。建库和问答共用一个后台任务队列。
+工作台用 `--studio-config` 为新建知识库选择配置，支持 [v5.2 候选](../configs/repar_v5_2.json)、[v5.1](../configs/repar_v5_1.json) 和默认的 [v5](../configs/repar_v5.json)。已建知识库的问答使用各自保存的配置。建库需要 EmbeddingGemma、PyTorch 和中英文 spaCy 模型，问答需要配置的模型服务。依赖安装见 [项目 README](../README.md#环境安装)。用 `--studio-root` 指定持久化目录。默认数据位于 `artifacts/studio_v5/`，包含原文、索引、问答和调用记录。服务默认监听回环地址，适合本地单用户使用。建库和问答共用一个后台任务队列。
 
 ## 逐题复核
 

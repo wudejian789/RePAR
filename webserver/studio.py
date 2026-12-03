@@ -383,12 +383,12 @@ class Studio:
         self.save_metadata(folder, {**job, "seconds": time.perf_counter()-started, "finished": now()})
 
     def build(self, folder, context):
-        from repar.dense_index import DenseKnowledgeIndex, V5
+        from repar.dense_index import DenseKnowledgeIndex, V5_VERSIONS
         from .knowledge_data import tree_graph_data
 
         config = read_json(self.config_path)
-        if config.get("agent_version") != V5:
-            raise ValueError("工作台需要 react-v5 配置。")
+        if config.get("agent_version") not in V5_VERSIONS:
+            raise ValueError("工作台需要受支持的 RePAR v5 系列配置。")
         (folder/"source.txt").write_bytes(context.encode("utf-8"))
         write_json(folder/"config.json", config)
         events = folder/"events.jsonl"

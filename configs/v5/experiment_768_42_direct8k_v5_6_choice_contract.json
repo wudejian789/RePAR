@@ -1,0 +1,44 @@
+{
+  "math_questions": "data/MATH_2025_NATIONAL_I/MATH_2025_NATIONAL_I_QA.jsonl",
+  "math_textbook": "data/MATH_2025_NATIONAL_I/textbook_chunks.jsonl",
+  "math_parent": "artifacts/math_2025_national_i_v5",
+  "longbench_data": "data/longbench_v2.json",
+  "longbench_parent": "artifacts/experiment_v2/repar.jsonl",
+  "longbench_final_max_tokens": 128,
+  "longbench_answer_grammar": "root ::= \"The correct answer is (\" [ABCD] \")\"",
+  "judge": {
+    "base_url": "http://127.0.0.1:9090",
+    "model": "Qwen3.8-27B-UD-Q4_K_M",
+    "deployment_id": "math2025-judge-qwen38-27b-ud-q4km-9090-20261118",
+    "temperature": 0,
+    "seed": 20261118,
+    "enable_thinking": false,
+    "max_tokens": 3072,
+    "replicate_seeds": [
+      20261118,
+      20261119,
+      20261120
+    ]
+  },
+  "experiment_id": "repar-v5.6-choice-contract-768-seed42-20261203",
+  "output": "artifacts/repar_final_sampling_20261203/v56_choice_contract_runtime",
+  "dense_index_directory": "artifacts/repar_v4_r60_20261126/tokens_768/indexes",
+  "variant": "prior_answer_v56",
+  "method_display": "v5.6 with public choice contract (seed 42)",
+  "source_policy": "Original text partitioned by EmbeddingGemma, spaCy entity graph",
+  "exposure": "Development comparison on previously evaluated benchmarks, with a common solver prompt and frozen scoring.",
+  "report_filename": "2026-12-03_0239_v56_public_choice_contract.md",
+  "additional_snapshot_files": [
+    "scripts/run_repar_v5.py",
+    "scripts/run_r60.py",
+    "scripts/audit_repar_v5.py",
+    "artifacts/repar_general_solver_20261202/run_paired.py",
+    "artifacts/repar_final_sampling_20261203/replay_choice.py"
+  ],
+  "immutable_references": [
+    "models/EmbeddingGemma-300M/source_manifest.json",
+    "artifacts/repar_v4_r60_20261126/tokens_768/indexes/*.pkl"
+  ],
+  "solver_config": "configs/v5/solver_768_42_direct8k_v5_6_choice_contract.json",
+  "preserve_choice_contract": true
+}

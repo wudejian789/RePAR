@@ -1,6 +1,10 @@
 # 数据与资源发布范围
 
-更新时间：2026-11-28 01:05，Asia/Shanghai。
+更新时间为 2026-12-01 14:10，Asia/Shanghai。
+
+## HippoRAG 2 共享库 2Wiki
+
+补测使用作者公开的 6,119 段共享语料和 1,000 道 2Wiki 题。下载版本、SHA256 和题目与语料的映射口径见[配置](../configs/v5/experiment_hipporag2_2wiki_shared_08b_42.json)及[实验记录](../docs/2026-11-30_1813_2Wiki共享知识库评测.md)。
 
 ## LongBench v2
 

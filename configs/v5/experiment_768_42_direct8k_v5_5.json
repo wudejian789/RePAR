@@ -1,0 +1,47 @@
+{
+  "math_questions": "data/MATH_2025_NATIONAL_I/MATH_2025_NATIONAL_I_QA.jsonl",
+  "math_textbook": "data/MATH_2025_NATIONAL_I/textbook_chunks.jsonl",
+  "math_parent": "artifacts/math_2025_national_i_v5",
+  "longbench_data": "data/longbench_v2.json",
+  "longbench_parent": "artifacts/experiment_v2/repar.jsonl",
+  "longbench_final_max_tokens": 128,
+  "longbench_answer_grammar": "root ::= \"The correct answer is (\" [ABCD] \")\"",
+  "judge": {
+    "base_url": "http://127.0.0.1:9090",
+    "model": "Qwen3.8-27B-UD-Q4_K_M",
+    "deployment_id": "math2025-judge-qwen38-27b-ud-q4km-9090-20261118",
+    "temperature": 0,
+    "seed": 20261118,
+    "enable_thinking": false,
+    "max_tokens": 3072,
+    "replicate_seeds": [
+      20261118,
+      20261119,
+      20261120
+    ]
+  },
+  "experiment_id": "repar-v5.5-draft-turn-768-seed-42-20261202",
+  "output": "artifacts/repar_math_recovery_20261202/v55",
+  "dense_index_directory": "artifacts/repar_v4_r60_20261126/tokens_768/indexes",
+  "variant": "prior_answer_v55",
+  "method_display": "v5.5 draft turn (768-token index, seed 42)",
+  "source_policy": "Original text partitioned by EmbeddingGemma, spaCy entity graph",
+  "exposure": "Single-seed development comparison. Reused only exact archived requests under a verified deployment.",
+  "report_filename": "2026-12-02_0039_v55评测.md",
+  "additional_snapshot_files": [
+    "artifacts/repar_math_recovery_20261202/run_math.py",
+    "artifacts/repar_math_recovery_20261202/verify_handoff.py",
+    "artifacts/repar_math_recovery_20261202/replay_turn.py",
+    "artifacts/repar_math_recovery_20261202/replay.py",
+    "scripts/run_r60.py"
+  ],
+  "immutable_references": [
+    "models/EmbeddingGemma-300M/source_manifest.json",
+    "artifacts/repar_v4_r60_20261126/tokens_768/indexes/*.pkl",
+    "artifacts/repar_v52_20261201/math_longbench_v2/protocol.json",
+    "artifacts/repar_v52_20261201/math_longbench_v2/math/generation_manifest.json",
+    "artifacts/repar_math_recovery_20261202/readable_turn/protocol.json",
+    "artifacts/repar_math_recovery_20261202/readable_turn/math/generation_manifest.json"
+  ],
+  "solver_config": "configs/v5/solver_768_42_direct8k_v5_5.json"
+}

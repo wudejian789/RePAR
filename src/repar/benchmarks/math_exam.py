@@ -127,6 +127,15 @@ def stitch_context(path):
                   "sources": sources}
 
 
+def choice_response_format(kind):
+    """Carry the public option selection rule into the solver's format request."""
+    if kind == "single_choice":
+        return "本题为单选，选择一个选项。末行格式为“最终答案：<所选字母>”。"
+    if kind == "multiple_choice":
+        return "本题为多选，列出全部所选选项。末行格式为“最终答案：<所选字母>”。"
+    return ""
+
+
 def choice_prediction(response, kind):
     # Parse the last explicit final answer, never intermediate option mentions.
     matches = re.findall(r"最终答案\s*[:：]\s*([^\n]+)", response.replace("*", ""))

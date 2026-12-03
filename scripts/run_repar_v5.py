@@ -9,7 +9,7 @@ from repar.io import read_json
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path("configs/v5/experiment_768_42.json"))
+    parser.add_argument("--config", type=Path, default=Path("configs/v5/experiment_768_42_direct8k_v5_6.json"))
     parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
     if args.workers < 1:

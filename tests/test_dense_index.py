@@ -21,6 +21,20 @@ def test_token_partition_preserves_text_and_caps_both_scripts():
     assert max(counts) <= 5
 
 
+def test_token_partition_preserves_independent_source_boundaries():
+    def tokenizer(text, **options):
+        spans = [m.span() for m in re.finditer(r"\w+", text)]
+        return {"offset_mapping": spans, "input_ids": list(range(len(spans)))}
+
+    text = "Alpha beta gamma delta.\n\nEpsilon zeta."
+    boundary = text.index("Epsilon")
+    spans, counts = split_token_spans(
+        text, tokenizer, 3, source_spans=[(0, boundary), (boundary, len(text))])
+    assert "".join(text[a:b] for a, b in spans) == text
+    assert all(end <= boundary or start >= boundary for start, end in spans)
+    assert max(counts) <= 3
+
+
 def test_dense_tree_and_exact_candidates_obey_observed_scope(monkeypatch):
     index = DenseKnowledgeIndex.__new__(DenseKnowledgeIndex)
     index.context = "ABCD"

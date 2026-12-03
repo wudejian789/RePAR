@@ -427,10 +427,57 @@ class EvidenceMemory:
                 result.append(dict(r))
         return sorted(result, key=lambda r: (r['start'], r['end']))
 
-    def observation_view(self, observation, query, budget, stage):
+    def graph_source_views(self, observation, query, budget):
+        """Reserve room for complete relation sentences in returned passages."""
+        records = {r['id']: r for r in observation.get('results', [])}
+        relation_ids = {r['id'] for r in observation.get('relations', [])}
+        propositions = []
+        for proposition in observation.get('propositions', []):
+            record = records.get(proposition['passage_id'])
+            start, end = proposition['start'], proposition['end']
+            if (record and relation_ids.intersection(proposition['relation_ids'])
+                    and record['start'] <= start < end <= record['end']
+                    and self.context[start:end] == proposition['text']):
+                propositions.append(proposition)
+        anchors = []
+        for proposition in propositions[:12]:
+            record = records[proposition['passage_id']]
+            start, end = proposition['start'], proposition['end']
+            view = self.page(record, start, end, self.count(proposition['text']))
+            trial = self.union_views([*anchors, view])
+            if self.count('\n\n'.join(map(self.block, trial))) <= budget // 4:
+                anchors = trial
+        anchor_budget = self.count('\n\n'.join(map(self.block, anchors))) + 2 if anchors else 0
+        _, discovered = self.discover(query, budget - anchor_budget, records=records.values())
+        views = anchors
+        for view in discovered:
+            trial = self.union_views([*views, view])
+            if self.count('\n\n'.join(map(self.block, trial))) <= budget:
+                views = trial
+        visible = {p['id']: p for p in propositions if any(
+            p['passage_id'] == v['id'] and v['start'] <= p['start'] < p['end'] <= v['end'] for v in views)}
+        relations, used = [], {}
+        for relation in observation.get('relations', []):
+            ids = [pid for pid in relation['proposition_ids'] if pid in visible
+                   and relation['id'] in visible[pid]['relation_ids']]
+            if not ids:
+                continue
+            ids = ids[:1]
+            relations.append({**relation, 'proposition_ids': ids, 'passage_ids': [visible[ids[0]]['passage_id']]})
+            used.update((pid, {k: visible[pid][k] for k in ('id', 'passage_id', 'start', 'end')}) for pid in ids)
+            if len(relations) == 12:
+                break
+        return views, relations, list(used.values())
+
+    def observation_view(self, observation, query, budget, stage, *, bind_graph_sources=False):
         records = observation.get("results", [])
         requested = observation.get("requested_view")
-        if requested:
+        relations = observation.get("relations", [])[:12]
+        propositions = observation.get("propositions", [])[:12]
+        if bind_graph_sources and observation['operator'] == 'graph_neighbors':
+            views, relations, propositions = self.graph_source_views(observation, query, budget)
+            self.mark_visible(views, stage)
+        elif requested:
             record = self.records[requested["id"]]
             views = [self.page(record, requested["start"], requested["end"], max(1, budget-100), align=True)]
             self.mark_visible(views, stage)
@@ -444,8 +491,8 @@ class EvidenceMemory:
         value["source_views"] = [{k: r[k] for k in ("id", "start", "end", "text", "source_start", "source_end", "truncated_before", "truncated_after", "partial_sentence")} for r in views]
         entity_fields = ('id', 'name', 'source_count', 'passage_ids') if self.entity_source_references else ('id', 'name', 'source_count')
         value["entities"] = [{k: e.get(k) for k in entity_fields} for e in observation.get("entities", [])[:12]]
-        value["relations"] = observation.get("relations", [])[:12]
-        value["propositions"] = observation.get("propositions", [])[:12]
+        value["relations"] = relations
+        value["propositions"] = propositions
         value["children"] = observation.get("children", [])[:12]
         value["read_cursors"] = [{"id": r["id"], "offset": self.unread(r["id"]), "source_end": r["end"]} for r in records if self.unread(r["id"]) is not None]
         return value

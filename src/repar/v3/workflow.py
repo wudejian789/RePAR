@@ -69,19 +69,28 @@ class StructuredOutputError(ValueError):
         self.raw = raw
 
 
-def structured(client, messages, schema, budget, tag):
+def validate_structured(raw, schema, *, ordered=False):
+    import jsonschema
+
+    value = json.loads(raw)
+    # JSON can decode an escaped lone surrogate that cannot be sent in UTF-8.
+    json.dumps(value, ensure_ascii=False).encode("utf-8")
+    try:
+        jsonschema.validate(value, schema)
+    except jsonschema.ValidationError as exc:
+        raise ValueError(exc.message) from exc
+    if ordered and tuple(value) != tuple(schema["properties"]):
+        raise ValueError("Unexpected field order")
+    return value
+
+
+def structured(client, messages, schema, budget, tag, *, ordered=False):
     for attempt in range(2):
         raw = client.complete(messages, budget, json_mode=True, schema=schema,
                               tag=tag+("_repair" if attempt else ""))
         try:
-            value = json.loads(raw)
-            # JSON can decode an escaped lone surrogate that cannot be sent
-            # in UTF-8 feedback or saved in an observation journal.
-            json.dumps(value, ensure_ascii=False).encode("utf-8")
-            import jsonschema
-            jsonschema.validate(value, schema)
-            return value
-        except (ValueError, TypeError, __import__("jsonschema").ValidationError) as exc:
+            return validate_structured(raw, schema, ordered=ordered)
+        except (ValueError, TypeError) as exc:
             if attempt:
                 raise StructuredOutputError(tag, raw) from exc
             messages = messages+[{"role": "assistant", "content": raw},

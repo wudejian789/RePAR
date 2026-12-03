@@ -53,7 +53,12 @@ def freeze(config_path):
                          "bound_views_v4_r27_hope3": "react-v4-r27-hope3",
                          "bound_views_v4_r60": "react-v4-r60",
                          "bound_views_v4_r61": "react-v4-r61",
-                         "prior_answer_v5": "react-v5"}
+                         "prior_answer_v5": "react-v5", "prior_answer_v51": "react-v5.1",
+                         "prior_answer_v52": "react-v5.2", "prior_answer_v53": "react-v5.3",
+                         "prior_answer_v54": "react-v5.4", "prior_answer_v55": "react-v5.5",
+                         "prior_answer_v56": "react-v5.6", "prior_answer_v57": "react-v5.7",
+                         "prior_answer_v58": "react-v5.8", "prior_answer_v59": "react-v5.9",
+                         "prior_answer_v510": "react-v5.10"}
     if config.get("variant") not in expected_versions:
         raise ValueError("Historical conditions require their frozen runner; new runs need a supported evaluation protocol")
     output = Path(config["output"])
@@ -191,7 +196,7 @@ class Suite:
             row["rendered_input_tokens"] = len(client.tokenize(rendered))
             if row["rendered_input_tokens"]+maximum+128 > self.solver["context_window"]:
                 raise ValueError("Final input exceeds configured model window")
-            row["response"] = client.complete(messages, maximum, tag=tag)
+            row["response"] = client.complete(messages, maximum, tag=tag, final=True)
             if not row["response"].strip():
                 raise ValueError("Empty final response")
         except Exception as exc:
