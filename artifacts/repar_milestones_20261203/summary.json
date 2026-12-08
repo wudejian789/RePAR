@@ -88,7 +88,26 @@
           "online_calls": 76,
           "build_llm_tokens": 0
         },
-        "v5.10": null
+        "v5.10": {
+          "score": 131.16666666666666,
+          "online_input_tokens": 78139,
+          "online_output_tokens": 33708,
+          "online_total_tokens": 111847,
+          "online_calls": 76,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 21058,
+          "final_output_tokens": 17445,
+          "request_cache_hits": 0,
+          "fully_correct": 16,
+          "judge_usage": {
+            "prompt_tokens": 35318,
+            "completion_tokens": 8122,
+            "total_tokens": 43440,
+            "calls": 16,
+            "request_cache_hits": 0,
+            "server_cached_prompt_tokens": 20490
+          }
+        }
       },
       "longbench_v2_multidoc": {
         "count": 125,
@@ -101,7 +120,36 @@
           "online_calls": 784,
           "build_llm_tokens": 0
         },
-        "v5.10": null
+        "v5.10": {
+          "score": 46,
+          "online_input_tokens": 3052809,
+          "online_output_tokens": 83534,
+          "online_total_tokens": 3136343,
+          "online_calls": 870,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 730344,
+          "final_output_tokens": 1000,
+          "request_cache_hits": 0
+        }
+      },
+      "shared_2wiki": {
+        "count": 1000,
+        "metric": "answer_f1_percent",
+        "v5": null,
+        "v5.10": {
+          "score": 57.5127,
+          "online_input_tokens": 9951410,
+          "online_output_tokens": 625551,
+          "online_total_tokens": 10576961,
+          "online_calls": 5874,
+          "build_llm_tokens": 0,
+          "final_input_tokens": 1714703,
+          "final_output_tokens": 192038,
+          "request_cache_hits": 0,
+          "exact_match_percent": 51.1,
+          "passage_recall_percent": 57.65,
+          "all_support_passages_percent": 43.2
+        }
       }
     }
   },
@@ -119,6 +167,35 @@
     "v510_request_equivalence": {
       "path": "artifacts/repar_three_benchmarks_20261203/v510_request_equivalence.json",
       "sha256": "3d00ea07cb17c0a90fd47948d43903455b492972c654f81c2d21ac2a0b091132"
+    },
+    "v510_27b_primary": {
+      "path": "artifacts/repar_v510_27b_20261207/primary/summary.json",
+      "sha256": "b0f5241ebd0e60c65832c5f714836779bd29d212e32ce40122f28bf9cc04b450"
+    },
+    "v510_27b_primary_audit": {
+      "path": "artifacts/repar_v510_27b_20261207/primary/audit_v5.json",
+      "sha256": "cd5e0c7227ba82603c088d2025db0eb6bbcec9bf1ca11a5087400a9018d411de"
+    },
+    "v510_27b_primary_protocol": {
+      "path": "artifacts/repar_v510_27b_20261207/primary/protocol.json",
+      "sha256": "4973cb31399c3ef6a4e3a940d5955f1ff2c863eebc0feeeac2774925d455ef2d"
+    },
+    "v510_27b_math_grades": {
+      "path": "artifacts/repar_v510_27b_20261207/primary/math/grades.jsonl",
+      "sha256": "9c894fa54a539823cac592ba71be8ddf8160821ae96072fb9e3cb045004685fe"
+    },
+    "v510_27b_shared": {
+      "path": "artifacts/repar_v510_27b_20261207/shared/summary.json",
+      "sha256": "1e5caef5a7835e6c90e5b29ea1c6d2fadc2720eff80e234377a50f65cc88a0ee"
+    },
+    "v510_27b_shared_audit": {
+      "path": "artifacts/repar_v510_27b_20261207/shared/audit.json",
+      "sha256": "b61636bc276da60fcbba55946af923b89069d208c5253ab2e1672fa50ac6f41a"
+    },
+    "v510_27b_shared_protocol": {
+      "path": "artifacts/repar_v510_27b_20261207/shared/protocol.json",
+      "sha256": "548867a0240c187e9deb4bc456453f41377b338a477f314bc0dc2dd47b16ca3e"
     }
-  }
+  },
+  "updated_at": "2026-12-07T09:11:11+08:00"
 }

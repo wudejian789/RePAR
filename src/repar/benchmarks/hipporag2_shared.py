@@ -30,6 +30,8 @@ from repar.v5 import answer_messages as general_answer_messages
 
 
 METHODS = ("bm25", "dense", "repar")
+DEPLOYMENT_PROPERTIES = ("model_path", "model_alias", "build_info", "total_slots",
+                         "default_generation_settings", "chat_template")
 
 
 def sha256(path):
@@ -62,7 +64,12 @@ def load_library(config):
 
 def solver_config(config):
     solver = read_json(config["solver_config"])
-    deployment = json.loads(Path(config["deployment_state"]).read_text(encoding="utf-8-sig"))
+    if reference := config.get("deployment_reference"):
+        props = read_json(reference)["deployments"]["solver"]["props"]
+        deployment = {"reference": reference, "props": props,
+                      "context_per_slot": props["default_generation_settings"]["n_ctx"]}
+    else:
+        deployment = json.loads(Path(config["deployment_state"]).read_text(encoding="utf-8-sig"))
     solver.update(context_window=int(deployment["context_per_slot"]), deployment_id=config["experiment_id"],
                   index_version="embeddinggemma-tree-entity-source-spans-v1",
                   answer_evidence_tokens=config["evidence_tokens"])
@@ -428,12 +435,22 @@ def lock_protocol(config, config_path, solver, deployment, upstream, output, wor
     if (service["model_alias"] != solver["model"]
             or service["default_generation_settings"]["n_ctx"] != solver["context_window"]):
         raise ValueError("Configured inference service differs from deployment")
+    if "reference" in deployment:
+        for key in DEPLOYMENT_PROPERTIES:
+            if service[key] != deployment["props"][key]:
+                raise ValueError(f"Inference service differs from recorded deployment: {key}")
+        deployment_identity = {"deployment_reference": deployment["reference"],
+                               "deployment_reference_sha256": sha256(deployment["reference"]),
+                               "deployment_verification": "Service properties; remote binary and weights are not hashed locally"}
+    else:
+        deployment_identity = {"deployment_arguments": deployment["arguments"],
+                               "server_sha256": sha256(deployment["executable"]),
+                               "model_sha256": sha256(deployment["model"])}
     path = output / "protocol.json"
     frozen = {
         "config": config, "config_sha256": sha256(config_path), "solver": solver, "workers": workers,
         "context_sha256": digest(context), "index_manifest_sha256": sha256(output / "indexes.json"),
-        "upstream_files": upstream, "deployment_arguments": deployment["arguments"],
-        "server_sha256": sha256(deployment["executable"]), "model_sha256": sha256(deployment["model"]),
+        "upstream_files": upstream, **deployment_identity,
         "python": platform.python_version(), "server_props": service,
         "packages": {p: version(p) for p in ("torch", "sentence-transformers", "transformers", "spacy", "en-core-web-sm")},
         "core_sources": {file.as_posix(): sha256(file) for file in (

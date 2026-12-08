@@ -2,7 +2,7 @@
 
 **面向自有知识库的通用研究与问答 agent。** RePAR 将有序原文树、实体关系图和可组合的查询 API 结合起来，由语言模型根据任务与实际观察自主检索、反思并作答。
 
-更新时间为 2026-12-03 23:35，Asia/Shanghai。最新里程碑为 **RePAR v5.10**。
+更新时间为 2026-12-08 17:27，Asia/Shanghai。最新里程碑为 **RePAR v5.10**。
 
 ## RePAR v5.10 里程碑
 
@@ -46,7 +46,9 @@ flowchart TD
 
 ## 最终结果
 
-以下里程碑对照使用 Qwen3.5-0.8B-Q4_K_M、seed 42。MATH 为 2025 年全国Ⅰ卷 19 题的实验折算分，LongBench v2 为 Multi-Document QA 子集，2Wiki 使用 HippoRAG 2 发布的 6,119 段共享语料。[统计口径与机器明细](docs/2026-12-03_2335_v5与v510最终结果.md)
+里程碑对照均使用 seed 42。MATH 为 2025 年全国Ⅰ卷 19 题的实验折算分，LongBench v2 为 Multi-Document QA 子集，2Wiki 使用 HippoRAG 2 发布的 6,119 段共享语料。[统计口径与机器明细](docs/2026-12-03_2335_v5与v510最终结果.md)
+
+### Qwen3.5-0.8B-Q4_K_M
 
 | Benchmark | v5 | v5.10 | 变化 |
 |---|---:|---:|---:|
@@ -54,7 +56,7 @@ flowchart TD
 | LongBench v2 Multi-Document QA（125 题） | 35/125（28.0%） | **39/125（31.2%）** | +4 题 |
 | 共享知识库 2WikiMultiHopQA（1,000 题，F1） | 27.0558 | **29.1709** | +2.1151 F1 |
 
-### 在线 LLM tokens
+#### 在线 LLM tokens
 
 | Benchmark | v5 输入 / 输出 | v5 合计 | v5.10 输入 / 输出 | v5.10 合计 | 合计变化 |
 |---|---:|---:|---:|---:|---:|
@@ -62,9 +64,17 @@ flowchart TD
 | LongBench v2 | 5,547,870 / 177,543 | 5,725,413 | 3,723,332 / 99,758 | **3,823,090** | −33.2% |
 | 共享 2Wiki | 26,414,720 / 1,622,618 | 28,037,338 | 17,217,481 / 988,711 | **18,206,192** | −35.1% |
 
-用量按草稿、控制和最终作答的输入与输出统计，复用请求计入其原始 token 数。两版的建库生成式 LLM tokens 均为 0，嵌入、抽取和阅卷另计。v5.10 的 2Wiki 最终回答全部重新生成，MATH 与 LongBench v2 采用逐题请求一致的实测结果。成绩来自单种子开发评测。[v5.10 请求核验](docs/2026-12-03_0834_通用求解三项全量复核.md)
+用量按草稿、控制和最终作答的输入与输出统计，复用请求计入其原始 token 数。两版的建库生成式 LLM tokens 均为 0，嵌入、抽取和阅卷另计。0.8B v5.10 的 2Wiki 最终回答全部重新生成，MATH 与 LongBench v2 采用逐题请求一致的实测结果。成绩来自单种子开发评测。[v5.10 请求核验](docs/2026-12-03_0834_通用求解三项全量复核.md)
 
-27B 求解结果目前覆盖 v5 的 MATH 和 LongBench v2。原始 baseline 成绩与用量和各自的协议一同归档。[v5 双底座与 baseline](docs/2026-11-27_2019_v5双底座最终结果与基线指标汇总.md) · [共享 2Wiki baseline](docs/2026-11-30_1813_2Wiki共享知识库评测.md)
+### Qwen3.8-27B-UD-Q4_K_M
+
+| Benchmark | v5 成绩 | v5.10 成绩 | v5 输入 / 输出 tokens | v5 合计 | v5.10 输入 / 输出 tokens | v5.10 合计 |
+|---|---:|---:|---:|---:|---:|---:|
+| MATH（19 题） | 138.333/150（17/19 全对） | **131.167/150（16/19 全对）** | 170,750 / 75,132 | 245,882 | 78,139 / 33,708 | 111,847 |
+| LongBench v2 Multi-Document QA（125 题） | 46/125（36.8%） | **46/125（36.8%）** | 2,951,524 / 175,488 | 3,127,012 | 3,052,809 / 83,534 | 3,136,343 |
+| 共享 2WikiMultiHopQA（1,000 题，F1） | 未测 | **57.5127** | — | — | 9,951,410 / 625,551 | 10,576,961 |
+
+27B v5.10 复用冻结索引并重新求解全部 1,144 题。同底座下，MATH 下降 7.167 分，在线用量减少 54.5%。LongBench v2 答对题数持平，在线用量增加 0.3%。共享 2Wiki 的 EM 为 51.1%，支持段落召回率为 57.65%，找齐支持段落的比例为 43.2%。MATH 独立阅卷另用 43,440 tokens。[27B 协议与核验](docs/2026-12-07_0911_RePARv510_27B三项补测.md)
 
 ## Webserver 启动与使用
 
@@ -99,7 +109,8 @@ python -m webserver.server --port 8080 --studio-config configs/repar_v5_10.json 
 | v5.10 / 0.8B 普通知识任务 | [repar_v5_10.json](configs/repar_v5_10.json) | `Qwen3.5-0.8B-Q4_K_M` | `http://127.0.0.1:9091` | 262,144 |
 | v5 / 兼容默认工作台 | [repar_v5.json](configs/repar_v5.json) | 同上 | 同上 | 262,144 |
 | 0.8B 冻结求解条件 | [solver_768_42_direct8k.json](configs/v5/solver_768_42_direct8k.json) | 同上 | 同上 | 262,144 |
-| 27B 求解条件 | [solver_768_42_direct8k_27b.json](configs/v5/solver_768_42_direct8k_27b.json) | `Qwen3.8-27B-UD-Q4_K_M` | `http://127.0.0.1:9090` | 131,072 |
+| v5 / 27B 求解条件 | [solver_768_42_direct8k_27b.json](configs/v5/solver_768_42_direct8k_27b.json) | `Qwen3.8-27B-UD-Q4_K_M` | `http://127.0.0.1:9090` | 131,072 |
+| v5.10 / 27B 求解条件 | [solver_768_42_direct8k_v5_10_27b.json](configs/v5/solver_768_42_direct8k_v5_10_27b.json) | 同上 | 同上 | 131,072 |
 
 模型名称是现有本地服务的实际别名。客户端使用 `/v1/chat/completions`、`/tokenize`、`/detokenize`，以及 JSON/GBNF 约束；更换服务时应核对这些能力。复制一份配置，修改 `base_url`、`model`、`deployment_id` 和实际 `context_window`，再通过 `--studio-config` 或研究命令的 `--config` 使用：
 
@@ -222,6 +233,14 @@ python scripts/audit_repar_v5.py --run artifacts/repar_v5_direct8k_20261127/seed
 # 27B，seed 42；求解和阅卷串行使用既有 27B 部署
 python scripts/run_repar_v5_27b.py --config configs/v5/experiment_768_42_direct8k_27b.json
 python scripts/audit_repar_v5.py --run artifacts/repar_v5_27b_direct8k_20261127/seed_42 --reference artifacts/repar_v5_direct8k_20261127/seed_42 --backbone-reference artifacts/repar_v4_r27_27b_20261120
+```
+
+27B v5.10 的 MATH 与 LongBench v2 归档可直接审计。若需续跑该历史归档，运行前须恢复其 `primary/source/` 中的源码快照。共享 2Wiki 命令使用已校验的共享语料和冻结索引。
+
+```powershell
+python scripts/audit_repar_v5.py --run artifacts/repar_v510_27b_20261207/primary --reference artifacts/repar_v5_27b_direct8k_20261127/seed_42
+python -m repar.benchmarks.hipporag2_shared --config configs/v5/experiment_hipporag2_2wiki_shared_27b_42_v5_10.json --workers 1 --stage repar
+python -m repar.benchmarks.hipporag2_shared --config configs/v5/experiment_hipporag2_2wiki_shared_27b_42_v5_10.json --workers 1 --stage repar-summary
 ```
 
 审计覆盖逐题唯一 ID、评分、真实请求与预算、原文切片、索引/源码哈希及 Observation 后 Reflection 的事件顺序。历史材料只对应其冻结版本，不能作为后续任意源码状态的实测结论。
